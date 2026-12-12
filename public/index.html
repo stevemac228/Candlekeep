@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dust Collector — Media Shelf &amp; Backlog Suite</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canvas: '#121212',
+            panel: '#1a1a1a',
+            elevated: '#222222',
+            hover: '#282828',
+            stroke: '#2e2e2e',
+            strokeLight: '#3c3c3c',
+            slateAccent: '#7a8fa6',
+            slateBright: '#9bb3cc',
+            amberDust: '#d4a259',
+            amberMuted: '#382b18',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #121212;
+      color: #ececec;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121212;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e2e2e;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #444444;
+    }
+    .dust-glow {
+      box-shadow: 0 0 24px -6px rgba(212, 162, 89, 0.25);
+    }
+    .slate-glow {
+      box-shadow: 0 0 24px -6px rgba(122, 143, 166, 0.28);
+    }
+    .tier-tile {
+      transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .tier-tile:hover {
+      transform: translateY(-2px);
+      z-index: 10;
+    }
+    .tier-tile.owned {
+      border: 1.5px solid #7a8fa6;
+      background: linear-gradient(180deg, rgba(122, 143, 166, 0.14) 0%, #1a1a1a 100%);
+    }
+    .tier-tile.unowned {
+      border: 1px solid #2e2e2e;
+      background: #1a1a1a;
+    }
+    .tier-tile.single-play {
+      border-style: dashed;
+      opacity: 0.78;
+    }
+    .tier-tile.stale-5-10y {
+      box-shadow: inset 0 0 0 1px rgba(212, 162, 89, 0.45);
+      background: linear-gradient(180deg, rgba(212, 162, 89, 0.14) 0%, #1a1a1a 100%);
+    }
+    .tier-tile.stale-10y {
+      box-shadow: inset 0 0 0 1px rgba(196, 92, 92, 0.55);
+      background: linear-gradient(180deg, rgba(196, 92, 92, 0.16) 0%, #1a1a1a 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-slateAccent/30 selection:text-white">
+
+  <!-- STICKY EDITORIAL HEADER -->
+  <header class="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md border-b border-stroke">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-elevated to-panel border border-strokeLight flex items-center justify-center shadow-inner relative overflow-hidden">
+            <div class="w-4 h-4 rounded-full border-2 border-amberDust/80 flex items-center justify-center">
+              <div class="w-1.5 h-1.5 rounded-full bg-slateBright"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-serif text-xl font-semibold tracking-tight text-white leading-none">Dust Collector</h1>
+              <span class="text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-elevated text-slateBright border border-stroke">Suite v4</span>
+              <span id="server-status-pill" class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full bg-panel border border-stroke text-neutral-400" title="Home server connection status">
+                <span id="server-status-dot" class="w-1.5 h-1.5 rounded-full bg-amberDust animate-pulse"></span>
+                <span id="server-status-text">Connecting...</span>
+              </span>
+            </div>
+            <p class="text-[11px] text-neutral-400 mt-0.5 hidden sm:block">Curated shelf &amp; neglected gem tracker</p>
+          </div>
+        </div>
+
+        <!-- Center Domain Switcher Pills -->
+        <nav aria-label="Media Domains" class="flex items-center p-1 rounded-xl bg-panel border border-stroke order-3 lg:order-2 w-full lg:w-auto justify-between sm:justify-start overflow-x-auto">
+          <button data-domain="music" class="domain-btn flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-elevated text-white border border-strokeLight shadow-sm whitespace-nowrap">
+            <span>Music</span>
+            <span class="domain-count font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-canvas/80 text-slateBright" id="nav-count-music">0</span>
+          </button>
+          <button data-domain="watch" class="domain-btn flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-neutral-400 hover:text-neutral-200 border border-transparent whitespace-nowrap">
+            <span>Movies &amp; TV</span>
+            <span class="domain-count font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-canvas/50 text-neutral-400" id="nav-count-watch">0</span>
+          </button>
+          <button data-domain="books" class="domain-btn flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-neutral-400 hover:text-neutral-200 border border-transparent whitespace-nowrap">
+            <span>Books</span>
+            <span class="domain-count font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-canvas/50 text-neutral-400" id="nav-count-books">0</span>
+          </button>
+          <button data-domain="games" class="domain-btn flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-neutral-400 hover:text-neutral-200 border border-transparent whitespace-nowrap">
+            <span>Games</span>
+            <span class="domain-count font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-canvas/50 text-neutral-400" id="nav-count-games">0</span>
+          </button>
+        </nav>
+
+        <!-- Right Global Utility Actions -->
+        <div class="flex items-center gap-2 order-2 lg:order-3">
+          <button id="btn-quick-add-open" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slateAccent/20 hover:bg-slateAccent/30 text-slateBright border border-slateAccent/40 transition-colors">
+            <span class="text-sm leading-none">+</span>
+            <span>Add Media</span>
+          </button>
+          <button id="btn-dust-info" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amberDust/15 hover:bg-amberDust/25 text-amberDust border border-amberDust/40 transition-all">
+            <span>Dust Score</span>
+          </button>
+          <button id="btn-toggle-drawer" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-elevated text-neutral-300 border border-stroke transition-colors" title="Sync &amp; Data Sources">
+            <span class="hidden md:inline">Sync &amp; Data</span>
+            <span class="md:hidden">Sync</span>
+          </button>
+          <div class="hidden sm:flex items-center border border-stroke rounded-lg overflow-hidden bg-panel">
+            <button id="btn-export-json" class="px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 hover:bg-elevated hover:text-white transition-colors border-r border-stroke" title="Export Unified JSON Snapshot">
+              Export
+            </button>
+            <button id="btn-import-json" class="px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 hover:bg-elevated hover:text-white transition-colors" title="Import JSON Snapshot">
+              Import
+            </button>
+            <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Sync & API Enrichment Drawer -->
+    <div id="sync-drawer" class="hidden border-t border-stroke bg-panel/95">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-300" id="drawer-domain-title">Music Metadata &amp; Shelf Sync</h2>
+          </div>
+          <button id="btn-close-drawer" class="text-xs text-neutral-400 hover:text-white px-2 py-0.5 rounded hover:bg-elevated">Close</button>
+        </div>
+        <div id="drawer-cards" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Server Unreachable / Error Banner -->
+    <div id="error-banner" class="hidden items-center justify-between gap-3 px-4 py-3 rounded-xl bg-red-950/60 border border-red-500/50 text-xs text-red-100 shadow-lg">
+      <div class="flex items-center gap-2.5">
+        <span class="text-red-400 font-bold">!</span>
+        <span id="error-banner-text">Home server unreachable.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-retry-connection" class="px-2.5 py-1 rounded-md bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-100 font-medium">Retry</button>
+        <button id="btn-dismiss-error" class="text-red-300 hover:text-white px-1">x</button>
+      </div>
+    </div>
+
+    <!-- Status Toast / Notification Banner -->
+    <div id="toast-banner" class="hidden items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-elevated border border-slateAccent/40 text-xs text-neutral-200 shadow-lg">
+      <div class="flex items-center gap-2.5">
+        <span class="text-slateBright">*</span>
+        <span id="toast-text">Ready.</span>
+      </div>
+      <button id="btn-dismiss-toast" class="text-neutral-400 hover:text-white">x</button>
+    </div>
+
+    <!-- DOMAIN KPI SUMMARY STRIP -->
+    <section aria-label="Domain Metrics" id="kpi-strip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></section>
+
+    <!-- SUB-NAVIGATION TABS & PRIMARY DOMAIN SYNC ACTION -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stroke pb-3">
+      <div class="flex items-center gap-1.5 bg-panel p-1 rounded-xl border border-stroke self-start" id="subtab-bar">
+        <button data-subtab="catalog" class="subtab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-elevated text-white border border-strokeLight transition-all">
+          <span id="subtab-catalog-label">AOTY Catalog</span>
+        </button>
+        <button data-subtab="tierlist" class="subtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-neutral-400 hover:text-white border border-transparent transition-all">
+          Tier List <span class="text-[10px] font-mono text-neutral-500 ml-0.5">100-60</span>
+        </button>
+        <button data-subtab="queue" class="subtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-neutral-400 hover:text-white border border-transparent transition-all">
+          <span id="subtab-queue-label">Spin List</span>
+          <span id="subtab-queue-count" class="ml-1 font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-canvas text-slateBright">0</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs text-neutral-400">
+        <span id="domain-formula-hint" class="hidden md:inline text-[11px] text-neutral-500">
+          Dust Score weighs rating, play decay &amp; shelf staleness
+        </span>
+        <button id="btn-domain-enrich" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-panel hover:bg-elevated text-slateBright border border-stroke transition-colors">
+          <span id="btn-enrich-label">Enrich Metadata</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FILTER & PRESET PILL BAR -->
+    <section aria-label="Filters and Presets" id="filter-toolbar" class="rounded-2xl bg-panel border border-stroke p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5" id="preset-pills"></div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-64">
+            <input id="search-input" type="text" placeholder="Search title, creator, genre, shelf..." class="w-full px-3 py-1.5 rounded-lg bg-canvas border border-stroke text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-slateAccent transition-colors" />
+          </div>
+          <select id="sort-select" class="px-2.5 py-1.5 rounded-lg bg-canvas border border-stroke text-xs text-neutral-200 focus:outline-none focus:border-slateAccent">
+            <option value="dust">Sort: Dust Score</option>
+            <option value="score">Sort: Rating</option>
+            <option value="stale">Sort: Longest Since Last</option>
+            <option value="count">Sort: Plays / Hours</option>
+            <option value="year">Sort: Release Year</option>
+            <option value="title">Sort: Title A-Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-stroke/70 text-xs text-neutral-400">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-1.5">
+            <span>Format / Shelf:</span>
+            <select id="format-filter" class="px-2 py-1 rounded-md bg-canvas border border-stroke text-xs text-neutral-200 focus:outline-none focus:border-slateAccent">
+              <option value="all">All Formats</option>
+            </select>
+          </label>
+          <label class="flex items-center gap-1.5">
+            <span>Min Rating:</span>
+            <input id="min-score-input" type="number" min="0" max="100" value="0" class="w-14 px-2 py-1 rounded-md bg-canvas border border-stroke text-xs text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </label>
+          <label class="flex items-center gap-1.5">
+            <span>Year:</span>
+            <input id="min-year-input" type="number" placeholder="1970" class="w-16 px-2 py-1 rounded-md bg-canvas border border-stroke text-xs text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+            <span>–</span>
+            <input id="max-year-input" type="number" placeholder="2026" class="w-16 px-2 py-1 rounded-md bg-canvas border border-stroke text-xs text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </label>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span id="results-counter" class="text-[11px] font-mono text-neutral-400">Loading...</span>
+          <button id="btn-reset-filters" class="text-[11px] text-slateBright hover:underline">Reset filters</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: CATALOG / LIBRARY TABLE -->
+    <section id="view-catalog" class="rounded-2xl bg-panel border border-stroke overflow-hidden shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead id="catalog-thead" class="bg-elevated/80 border-b border-stroke text-[11px] font-semibold uppercase tracking-wider text-neutral-400"></thead>
+          <tbody id="catalog-tbody" class="divide-y divide-stroke/70 text-sm"></tbody>
+        </table>
+      </div>
+      <div id="catalog-empty" class="hidden py-14 px-4 text-center">
+        <p class="font-serif text-lg text-neutral-300">No items match your active shelf filters.</p>
+        <p class="text-xs text-neutral-500 mt-1">Try clearing your search query or switching back to the All preset.</p>
+      </div>
+    </section>
+
+    <!-- VIEW 2: VISUAL TIER LIST -->
+    <section id="view-tierlist" class="hidden space-y-4">
+      <div id="tierlist-legend" class="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 rounded-xl bg-panel border border-stroke text-xs text-neutral-300"></div>
+      <div id="tierlist-rows" class="space-y-2.5"></div>
+    </section>
+
+    <!-- VIEW 3: QUEUE / SPIN LIST / WATCHLIST / TBR -->
+    <section id="view-queue" class="hidden space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div>
+          <h3 id="queue-heading" class="font-serif text-lg font-semibold text-white">Unrated Spin List</h3>
+          <p id="queue-subtext" class="text-xs text-neutral-400">Albums queued for listening before receiving a personal rating.</p>
+        </div>
+        <button id="btn-queue-add-open" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slateAccent/20 hover:bg-slateAccent/30 text-slateBright border border-slateAccent/40 transition-colors">
+          + Add to Queue
+        </button>
+      </div>
+      <div id="queue-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- INTERACTIVE EDIT / INSPECT MODAL -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-panel border border-strokeLight shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-elevated border-b border-stroke">
+        <div class="flex items-center gap-3">
+          <div id="modal-art" class="w-11 h-11 rounded-lg overflow-hidden border border-strokeLight shrink-0"></div>
+          <div>
+            <span id="modal-domain-pill" class="text-[10px] font-mono uppercase tracking-wider text-slateBright">Music Entry</span>
+            <h3 id="modal-header-title" class="font-serif text-base font-semibold text-white leading-tight">Edit Item</h3>
+          </div>
+        </div>
+        <button id="btn-modal-close" class="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-hover">x</button>
+      </div>
+
+      <form id="edit-form" class="p-5 space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-neutral-400 mb-1 font-medium">Title</label>
+            <input id="f-title" type="text" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent" />
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Release Year</label>
+            <input id="f-year" type="number" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="f-creator-label" class="block text-neutral-400 mb-1 font-medium">Artist / Creator</label>
+            <input id="f-creator" type="text" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent" />
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Shelf / Format</label>
+            <select id="f-format" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Rating (0–100)</label>
+            <input id="f-score" type="number" min="0" max="100" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </div>
+          <div>
+            <label id="f-count-label" class="block text-neutral-400 mb-1 font-medium">Play Count</label>
+            <input id="f-count" type="number" step="0.5" min="0" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </div>
+          <div>
+            <label id="f-date-label" class="block text-neutral-400 mb-1 font-medium">Last Date</label>
+            <input id="f-date" type="date" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </div>
+        </div>
+
+        <div id="f-game-extra" class="hidden space-y-3 pt-1 border-t border-stroke/70">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-neutral-400 mb-1 font-medium">Purchase Date (Dust Aging)</label>
+              <input id="f-purchase-date" type="date" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+            </div>
+            <div>
+              <label class="block text-neutral-400 mb-1 font-medium">Completion Status</label>
+              <select id="f-status" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent">
+                <option value="Backlog">Backlog</option>
+                <option value="Playing">Playing</option>
+                <option value="Beaten">Beaten</option>
+                <option value="100%">100%</option>
+                <option value="Online">Online</option>
+                <option value="Dropped">Dropped</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Nested DLCs / Expansions</label>
+            <div id="f-dlc-list" class="space-y-1.5 mb-2"></div>
+            <div class="flex gap-2">
+              <input id="f-new-dlc-title" type="text" placeholder="Add DLC title..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-canvas border border-stroke text-white" />
+              <input id="f-new-dlc-score" type="number" min="0" max="100" placeholder="Score" class="w-16 px-2 py-1.5 rounded-lg bg-canvas border border-stroke text-white tabular-nums" />
+              <button type="button" id="btn-add-dlc" class="px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-hover text-slateBright border border-stroke">+ DLC</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="f-watch-extra" class="hidden space-y-3 pt-1 border-t border-stroke/70">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-neutral-400 mb-1 font-medium">Media Type</label>
+              <select id="f-media-type" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent">
+                <option value="Movie">Movie</option>
+                <option value="TV Show">TV Show</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-neutral-400 mb-1 font-medium">Episode Progress</label>
+              <input id="f-progress" type="text" placeholder="e.g. S2E10" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Watch Dates</label>
+            <div id="f-watch-dates-list" class="flex flex-wrap gap-1.5 mb-2"></div>
+            <div class="flex gap-2">
+              <input id="f-new-watch-date" type="date" class="px-2.5 py-1.5 rounded-lg bg-canvas border border-stroke text-white tabular-nums" />
+              <button type="button" id="btn-add-watch-date" class="px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-hover text-slateBright border border-stroke">+ Add Watch Date</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="f-books-extra" class="hidden grid grid-cols-2 gap-3 pt-1 border-t border-stroke/70">
+          <div>
+            <label class="block text-neutral-400 mb-1 font-medium">Page Count</label>
+            <input id="f-pages" type="number" min="1" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white tabular-nums focus:outline-none focus:border-slateAccent" />
+          </div>
+          <div class="flex items-end pb-2">
+            <span class="text-[11px] text-neutral-500">Used for Pages Read KPI</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-neutral-400 mb-1 font-medium">Genres / Tags</label>
+            <input id="f-genres" type="text" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white focus:outline-none focus:border-slateAccent" />
+          </div>
+          <label class="flex items-center gap-2 px-3 py-2 rounded-lg bg-canvas border border-stroke cursor-pointer select-none">
+            <input id="f-owned" type="checkbox" class="accent-[#7a8fa6]" />
+            <span class="text-neutral-300 font-medium">Physically Owned</span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-stroke">
+          <div class="text-[11px] text-neutral-400">
+            Live Dust Preview: <span id="modal-live-dust" class="font-mono font-semibold text-amberDust">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-modal-delete" class="px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-300 border border-red-500/30">Delete</button>
+            <button type="button" id="btn-modal-cancel" class="px-3.5 py-2 rounded-lg bg-elevated hover:bg-hover text-neutral-300 border border-stroke">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-slateAccent hover:bg-slateBright text-canvas font-semibold transition-colors">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- QUICK ADD MEDIA MODAL -->
+  <div id="quick-add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-panel border border-strokeLight shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-elevated border-b border-stroke">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slateBright">Server Metadata Lookup</span>
+          <h3 class="font-serif text-base font-semibold text-white">Add New Media Item</h3>
+        </div>
+        <button id="btn-qa-close" class="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-hover">x</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block text-neutral-400 mb-1 font-medium">Domain</label>
+          <select id="qa-domain" class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white">
+            <option value="music">Music (MusicBrainz)</option>
+            <option value="watch">Movies &amp; TV (TMDB / Jikan)</option>
+            <option value="books">Books (Open Library)</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <input id="qa-query" type="text" placeholder="Type album, movie, or book title..." class="flex-1 px-3 py-2 rounded-lg bg-canvas border border-stroke text-white placeholder-neutral-500 focus:outline-none focus:border-slateAccent" />
+          <button type="button" id="btn-qa-fetch" class="px-3 py-2 rounded-lg bg-elevated hover:bg-hover text-slateBright border border-strokeLight font-medium whitespace-nowrap">
+            Auto-Fetch
+          </button>
+        </div>
+        <div id="qa-preview-card" class="p-3 rounded-xl bg-canvas border border-stroke space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="qa-status-label" class="text-[11px] font-mono text-amberDust">Enter details or Auto-Fetch</span>
+            <span id="qa-source-label" class="text-[10px] text-neutral-500">Server-backed</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="qa-title" type="text" placeholder="Title" class="px-2.5 py-1.5 rounded bg-panel border border-stroke text-white" />
+            <input id="qa-creator" type="text" placeholder="Artist / Director / Author" class="px-2.5 py-1.5 rounded bg-panel border border-stroke text-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="qa-year" type="number" placeholder="Year" class="px-2.5 py-1.5 rounded bg-panel border border-stroke text-white tabular-nums" />
+            <input id="qa-score" type="number" min="0" max="100" placeholder="Score (optional)" class="px-2.5 py-1.5 rounded bg-panel border border-stroke text-white tabular-nums" />
+            <input id="qa-format" type="text" value="Digital" class="px-2.5 py-1.5 rounded bg-panel border border-stroke text-white" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-qa-cancel" class="px-3.5 py-2 rounded-lg bg-elevated text-neutral-300 border border-stroke">Cancel</button>
+          <button type="button" id="btn-qa-submit" class="px-4 py-2 rounded-lg bg-slateAccent text-canvas font-semibold">Add to Shelf</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOMAIN IMPORT MODAL (AOTY / TRAKT / GOODREADS CSV) -->
+  <div id="domain-import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-panel border border-strokeLight shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-elevated border-b border-stroke">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-slateBright">Domain Importer</span>
+          <h3 id="di-title" class="font-serif text-base font-semibold text-white">Import Data</h3>
+        </div>
+        <button id="btn-di-close" class="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-hover">x</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <p id="di-desc" class="text-neutral-400 leading-relaxed"></p>
+        <div class="flex items-center gap-2">
+          <input id="di-file-input" type="file" accept=".json,.csv,.txt" class="text-xs text-neutral-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-strokeLight file:bg-elevated file:text-slateBright hover:file:bg-hover" />
+        </div>
+        <textarea id="di-textarea" rows="7" placeholder="Or paste JSON / CSV contents here..." class="w-full px-3 py-2 rounded-lg bg-canvas border border-stroke text-white font-mono text-[11px] focus:outline-none focus:border-slateAccent"></textarea>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-di-cancel" class="px-3.5 py-2 rounded-lg bg-elevated text-neutral-300 border border-stroke">Cancel</button>
+          <button type="button" id="btn-di-submit" class="px-4 py-2 rounded-lg bg-slateAccent text-canvas font-semibold">Import to SQLite</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUST SCORE CALCULATION MODAL -->
+  <div id="dust-info-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-panel border border-strokeLight shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 bg-elevated border-b border-stroke">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-amberDust">Priority Aging</span>
+          <h3 class="font-serif text-base font-semibold text-white">How Dust Score Is Calculated</h3>
+        </div>
+        <button id="btn-dust-info-close" class="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-hover">x</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-neutral-300 leading-relaxed">
+        <p>Dust Score surfaces high-rated items that have been neglected the longest, so great albums, films, books, and games don't stay buried.</p>
+        <div class="p-3 rounded-xl bg-canvas border border-stroke space-y-1.5">
+          <div class="font-semibold text-white">Music, Movies &amp; TV, Books</div>
+          <div class="font-mono text-[11px] text-slateBright">score * (1 / log2(count + 2)) * (1 + min(daysSince, 730) / 180 * 0.4) * ownBoost</div>
+          <ul class="list-disc pl-4 text-neutral-400 space-y-0.5">
+            <li>Higher personal rating increases base priority (unrated defaults to 80).</li>
+            <li>Fewer plays/watches/reads keeps the log decay factor higher.</li>
+            <li>Staleness grows up to 2 years (730 days) since last enjoyed.</li>
+            <li>Physically owned media receives a 1.15x shelf boost.</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-xl bg-canvas border border-stroke space-y-1.5">
+          <div class="font-semibold text-white">Video Games</div>
+          <div class="font-mono text-[11px] text-amberDust">score * (1 / log2(hours + 2)) * statusBoost * purchaseAgeBoost</div>
+          <ul class="list-disc pl-4 text-neutral-400 space-y-0.5">
+            <li>Status Boost: Backlog (1.25x), Playing (1.10x), Beaten/100%/Dropped (0.65x), Online (0.50x).</li>
+            <li>Purchase Date Aging: Older unplayed (0h) or lightly played (&lt;5h) games scale up over 15 years.</li>
+            <li>DLC sub-rows are grouped under their base game and excluded from base playtime totals.</li>
+          </ul>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" id="btn-dust-info-ok" class="px-4 py-2 rounded-lg bg-slateAccent text-canvas font-semibold">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
